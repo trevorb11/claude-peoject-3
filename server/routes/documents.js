@@ -1,5 +1,6 @@
 const express = require('express');
 const multer = require('multer');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const { auth, adminOnly } = require('../middleware/auth');
@@ -18,7 +19,9 @@ if (!fs.existsSync(uploadDir)) {
 const storage = multer.diskStorage({
   destination: uploadDir,
   filename: (req, file, cb) => {
-    const uniqueName = `${Date.now()}-${file.originalname}`;
+    // Use a random ID to prevent path traversal from originalname
+    const ext = path.extname(file.originalname).replace(/[^a-zA-Z0-9.]/g, '');
+    const uniqueName = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`;
     cb(null, uniqueName);
   },
 });
@@ -39,8 +42,28 @@ const upload = multer({
   },
 });
 
+// Handle multer errors
+function handleUpload(req, res, next) {
+  upload.single('document')(req, res, (err) => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({ error: 'File too large (max 50MB)' });
+      }
+      return res.status(400).json({ error: err.message });
+    }
+    if (err) {
+      return res.status(400).json({ error: err.message });
+    }
+    next();
+  });
+}
+
 // Upload a document (admin only)
-router.post('/upload', auth, adminOnly, upload.single('document'), async (req, res) => {
+router.post('/upload', auth, adminOnly, handleUpload, async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'No file provided. Send a .docx or .pdf file.' });
+  }
+
   try {
     const parsed = await parseDocument(req.file.path);
 
@@ -72,8 +95,12 @@ router.post('/upload', auth, adminOnly, upload.single('document'), async (req, r
       message: 'Document uploaded and parsed successfully. Battle card context will update on next query.',
     });
   } catch (error) {
+    // Clean up the uploaded file on parse failure
+    if (req.file?.path && fs.existsSync(req.file.path)) {
+      try { fs.unlinkSync(req.file.path); } catch { /* ignore */ }
+    }
     console.error('Upload error:', error);
-    res.status(500).json({ error: 'Failed to process document' });
+    res.status(500).json({ error: error.message || 'Failed to process document' });
   }
 });
 
@@ -124,7 +151,7 @@ router.delete('/:id', auth, adminOnly, (req, res) => {
 
   // Clean up file
   if (doc.original_path && fs.existsSync(doc.original_path)) {
-    fs.unlinkSync(doc.original_path);
+    try { fs.unlinkSync(doc.original_path); } catch { /* ignore */ }
   }
 
   // Invalidate prompt cache

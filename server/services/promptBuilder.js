@@ -1,6 +1,8 @@
 const crypto = require('crypto');
 const db = require('../models/database');
 
+const MAX_CONTEXT_TOKENS = 150000;
+
 function buildSystemPrompt(clientId) {
   const client = db.prepare('SELECT * FROM clients WHERE id = ?').get(clientId);
   if (!client) throw new Error(`Client ${clientId} not found`);
@@ -11,19 +13,25 @@ function buildSystemPrompt(clientId) {
     )
     .all(clientId);
 
-  const totalTokens = documents.reduce((sum, doc) => sum + doc.token_estimate, 0);
-
-  if (totalTokens > 150000) {
-    console.warn(
-      `Client ${client.name}: ${totalTokens} tokens exceeds recommended limit of 150K`
-    );
+  // Enforce token limit: include documents until we hit the cap
+  let tokenBudget = MAX_CONTEXT_TOKENS;
+  const includedDocs = [];
+  for (const doc of documents) {
+    if (doc.token_estimate > tokenBudget) {
+      console.warn(
+        `Skipping "${doc.filename}" (${doc.token_estimate} tokens) — would exceed context limit`
+      );
+      continue;
+    }
+    tokenBudget -= doc.token_estimate;
+    includedDocs.push(doc);
   }
 
-  const documentBlocks = documents
+  const documentBlocks = includedDocs
     .map(
       (doc, i) => `
 === RESEARCH REPORT ${i + 1}: ${doc.filename} ===
-(Uploaded: ${doc.uploaded_at.split('T')[0]})
+(Uploaded: ${(doc.uploaded_at || '').split('T')[0] || 'Unknown'})
 
 ${doc.extracted_text}
 
@@ -73,7 +81,8 @@ RULES:
   return {
     prompt: systemPrompt,
     tokenEstimate: Math.ceil(systemPrompt.length / 4),
-    documentCount: documents.length,
+    documentCount: includedDocs.length,
+    skippedCount: documents.length - includedDocs.length,
     hash,
   };
 }

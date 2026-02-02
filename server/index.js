@@ -29,14 +29,32 @@ app.get('/api/health', (req, res) => {
 });
 
 // Serve React frontend in production
-if (process.env.NODE_ENV === 'production') {
+if (config.NODE_ENV === 'production') {
   app.use(express.static(path.join(__dirname, '../client/build')));
   app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, '../client/build/index.html'));
   });
 }
 
+// Global error handler
+app.use((err, req, res, _next) => {
+  console.error('Unhandled error:', err);
+  if (!res.headersSent) {
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Process-level error handlers
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception:', err);
+  process.exit(1);
+});
+
 app.listen(config.PORT, () => {
   console.log(`Vitale Battle Cards server running on port ${config.PORT}`);
-  console.log(`CORS origin: ${config.CORS_ORIGIN}`);
+  console.log(`Environment: ${config.NODE_ENV}`);
 });

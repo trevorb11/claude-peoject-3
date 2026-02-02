@@ -45,6 +45,12 @@ input, textarea, select {
   font-family: inherit;
 }
 
+/* Streaming cursor animation */
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -61,4 +67,37 @@ input, textarea, select {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
+}
+
+/* Responsive sidebar collapse */
+@media (max-width: 768px) {
+  .layout-container {
+    flex-direction: column;
+  }
+  .layout-sidebar {
+    width: 100% !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 0 !important;
+  }
+  .layout-sidebar .sidebar-logo {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0 1rem !important;
+    margin-bottom: 0.5rem !important;
+  }
+  .layout-sidebar nav {
+    display: flex;
+    overflow-x: auto;
+  }
+  .layout-sidebar nav a {
+    border-left: none !important;
+    border-bottom: 3px solid transparent;
+    white-space: nowrap;
+    padding: 0.5rem 1rem !important;
+  }
+  .layout-sidebar .user-section {
+    display: none;
+  }
 }

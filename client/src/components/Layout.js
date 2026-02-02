@@ -55,6 +55,9 @@ const styles = {
     fontSize: '0.8rem',
     color: '#94a3b8',
     marginBottom: '0.25rem',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
   userRole: {
     fontSize: '0.7rem',
@@ -84,28 +87,28 @@ function Layout({ children }) {
   const location = useLocation();
 
   return (
-    <div style={styles.container}>
-      <aside style={styles.sidebar}>
-        <div style={styles.logo}>
+    <div style={styles.container} className="layout-container">
+      <aside style={styles.sidebar} className="layout-sidebar" role="navigation" aria-label="Main navigation">
+        <div style={styles.logo} className="sidebar-logo">
           <h1 style={styles.logoTitle}>Battle Cards</h1>
           <p style={styles.logoSub}>{user?.clientName || 'Competitive Intel'}</p>
         </div>
 
-        <nav style={styles.nav}>
-          <Link to="/" style={styles.navLink(location.pathname === '/')}>
-            <span>💬</span> Ask Questions
+        <nav style={styles.nav} aria-label="Primary">
+          <Link to="/" style={styles.navLink(location.pathname === '/')} aria-current={location.pathname === '/' ? 'page' : undefined}>
+            <span aria-hidden="true">💬</span> Ask Questions
           </Link>
           {user?.role === 'admin' && (
-            <Link to="/documents" style={styles.navLink(location.pathname === '/documents')}>
-              <span>📄</span> Documents
+            <Link to="/documents" style={styles.navLink(location.pathname === '/documents')} aria-current={location.pathname === '/documents' ? 'page' : undefined}>
+              <span aria-hidden="true">📄</span> Documents
             </Link>
           )}
-          <Link to="/history" style={styles.navLink(location.pathname === '/history')}>
-            <span>📋</span> History
+          <Link to="/history" style={styles.navLink(location.pathname === '/history')} aria-current={location.pathname === '/history' ? 'page' : undefined}>
+            <span aria-hidden="true">📋</span> History
           </Link>
         </nav>
 
-        <div style={styles.userSection}>
+        <div style={styles.userSection} className="user-section">
           <div style={styles.userEmail}>{user?.email}</div>
           <div style={styles.userRole}>{user?.role === 'admin' ? 'Admin' : 'Sales Rep'}</div>
           <button style={styles.logoutBtn} onClick={logout}>

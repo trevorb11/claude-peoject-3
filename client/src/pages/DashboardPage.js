@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { streamQuery } from '../services/api';
 
@@ -158,12 +158,20 @@ function DashboardPage() {
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const messagesEndRef = useRef(null);
+  const abortRef = useRef(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  function handleSend(text) {
+  // Cleanup streaming on unmount
+  useEffect(() => {
+    return () => {
+      if (abortRef.current) abortRef.current();
+    };
+  }, []);
+
+  const handleSend = useCallback((text) => {
     const question = (text || input).trim();
     if (!question || streaming) return;
 
@@ -180,7 +188,7 @@ function DashboardPage() {
       content: m.content,
     }));
 
-    streamQuery(
+    const abort = streamQuery(
       question,
       history,
       (chunk) => {
@@ -193,20 +201,24 @@ function DashboardPage() {
       },
       () => {
         setStreaming(false);
+        abortRef.current = null;
       },
       (err) => {
         setMessages((prev) => {
           const updated = [...prev];
           updated[updated.length - 1] = {
             role: 'assistant',
-            content: `Error: ${err}. Please try again.`,
+            content: `Something went wrong. Please try again.`,
           };
           return updated;
         });
         setStreaming(false);
+        abortRef.current = null;
       }
     );
-  }
+
+    abortRef.current = abort;
+  }, [input, streaming, messages]);
 
   function handleKeyDown(e) {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -224,10 +236,10 @@ function DashboardPage() {
         </p>
       </div>
 
-      <div style={styles.messages}>
+      <div style={styles.messages} role="log" aria-label="Chat messages">
         {messages.length === 0 ? (
           <div style={styles.emptyState}>
-            <div style={styles.emptyIcon}>🎯</div>
+            <div style={styles.emptyIcon} aria-hidden="true">🎯</div>
             <div style={styles.emptyTitle}>Ready for Battle</div>
             <div style={styles.emptyHint}>
               Ask a question about your competitors and get instant battle card responses with
@@ -239,6 +251,7 @@ function DashboardPage() {
                   key={i}
                   style={styles.suggestionBtn}
                   onClick={() => handleSend(s)}
+                  aria-label={`Ask: ${s}`}
                 >
                   {s}
                 </button>
@@ -257,7 +270,7 @@ function DashboardPage() {
                 <div style={styles.aiMessage}>
                   <ReactMarkdown>{msg.content}</ReactMarkdown>
                   {streaming && i === messages.length - 1 && (
-                    <span style={styles.streaming} />
+                    <span style={styles.streaming} aria-label="Generating response" />
                   )}
                 </div>
               )}
@@ -269,7 +282,11 @@ function DashboardPage() {
 
       <div style={styles.inputArea}>
         <div style={styles.inputRow}>
+          <label htmlFor="chat-input" className="sr-only" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>
+            Ask a question
+          </label>
           <textarea
+            id="chat-input"
             style={styles.textarea}
             value={input}
             onChange={(e) => setInput(e.target.value)}

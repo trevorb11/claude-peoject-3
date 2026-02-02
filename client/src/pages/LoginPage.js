@@ -102,26 +102,30 @@ function LoginPage() {
         <h1 style={styles.title}>Battle Cards</h1>
         <p style={styles.subtitle}>Competitive intelligence for your sales team</p>
 
-        {error && <div style={styles.error}>{error}</div>}
+        {error && <div style={styles.error} role="alert">{error}</div>}
 
         <form onSubmit={handleSubmit}>
-          <label style={styles.label}>Email</label>
+          <label htmlFor="login-email" style={styles.label}>Email</label>
           <input
+            id="login-email"
             style={styles.input}
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@company.com"
+            autoComplete="email"
             required
           />
 
-          <label style={styles.label}>Password</label>
+          <label htmlFor="login-password" style={styles.label}>Password</label>
           <input
+            id="login-password"
             style={styles.input}
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Enter your password"
+            autoComplete="current-password"
             required
           />
 

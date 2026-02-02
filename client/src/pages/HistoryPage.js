@@ -64,17 +64,34 @@ const styles = {
     padding: '3rem',
     color: '#64748b',
   },
+  error: {
+    background: 'rgba(239, 68, 68, 0.1)',
+    border: '1px solid rgba(239, 68, 68, 0.3)',
+    color: '#fca5a5',
+    padding: '0.75rem 1rem',
+    borderRadius: '8px',
+    fontSize: '0.85rem',
+    marginBottom: '1rem',
+  },
 };
+
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  // Append Z if no timezone indicator to ensure UTC interpretation
+  const normalized = dateStr.includes('Z') || dateStr.includes('+') ? dateStr : dateStr + 'Z';
+  return new Date(normalized).toLocaleDateString();
+}
 
 function HistoryPage() {
   const [history, setHistory] = useState([]);
   const [expanded, setExpanded] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     getChatHistory(100)
       .then(setHistory)
-      .catch(console.error)
+      .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
@@ -95,8 +112,10 @@ function HistoryPage() {
         Your recent battle card queries ({history.length} total)
       </p>
 
+      {error && <div style={styles.error} role="alert">{error}</div>}
+
       <div style={styles.list}>
-        {history.length === 0 ? (
+        {history.length === 0 && !error ? (
           <div style={styles.empty}>
             No queries yet. Head to the dashboard to ask your first question.
           </div>
@@ -105,12 +124,21 @@ function HistoryPage() {
             <div
               key={item.id}
               style={styles.card}
+              role="button"
+              tabIndex={0}
+              aria-expanded={expanded === item.id}
               onClick={() => setExpanded(expanded === item.id ? null : item.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setExpanded(expanded === item.id ? null : item.id);
+                }
+              }}
             >
               <div style={styles.cardHeader}>
                 <div style={styles.question}>{item.question}</div>
                 <div style={styles.date}>
-                  {new Date(item.created_at).toLocaleDateString()}
+                  {formatDate(item.created_at)}
                 </div>
               </div>
               {expanded === item.id && item.response && (

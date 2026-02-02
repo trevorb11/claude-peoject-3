@@ -22,11 +22,14 @@ export async function login(email, password) {
   return res.json();
 }
 
-export async function register(email, password, clientSlug, role) {
+export async function register(email, password, role) {
   const res = await fetch(`${API_BASE}/api/auth/register`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, clientSlug, role }),
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify({ email, password, role }),
   });
   if (!res.ok) {
     const err = await res.json();
@@ -108,8 +111,12 @@ export async function getChatStats() {
   return res.json();
 }
 
+/**
+ * Stream a battle card query. Returns an abort function.
+ */
 export function streamQuery(question, conversationHistory, onChunk, onDone, onError) {
   const token = getToken();
+  const controller = new AbortController();
 
   fetch(`${API_BASE}/api/chat/query`, {
     method: 'POST',
@@ -118,6 +125,7 @@ export function streamQuery(question, conversationHistory, onChunk, onDone, onEr
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ question, conversationHistory }),
+    signal: controller.signal,
   })
     .then((response) => {
       if (!response.ok) {
@@ -165,5 +173,11 @@ export function streamQuery(question, conversationHistory, onChunk, onDone, onEr
 
       read();
     })
-    .catch((err) => onError(err.message));
+    .catch((err) => {
+      if (err.name === 'AbortError') return; // cancelled by user
+      onError(err.message);
+    });
+
+  // Return abort function for cleanup
+  return () => controller.abort();
 }
